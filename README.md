@@ -1,5 +1,7 @@
 # The Betting Scout
 
+**[Read the report](https://mtresca.github.io/betting-scout/report.html)** · [Slides (PDF)](https://mtresca.github.io/betting-scout/carousel.pdf)
+
 **Can a scout's judgement be checked like a bet?** "He will be one of the best passers in his role" is an
 opinion. "There is a 60% chance" is a forecast that can be scored. This project turns 3 million raw match
 events into 8,508 probability forecasts for 1,418 footballers, using the first half of the 2017/18 season,
