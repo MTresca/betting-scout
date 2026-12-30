@@ -21,14 +21,16 @@ It is also well calibrated: when it said about 64%, it happened 63% of the time.
 
 ## Pipeline
 
-```mermaid
-flowchart LR
-    A[download.py<br>pinned open data] --> B[beta.py<br>events to percentiles]
-    B --> C[evaluate.py<br>forecast and score]
-    C --> D[(results.json)]
-    D --> E[page.py<br>report.html, social.png]
-    D --> F[carousel.py<br>carousel.pdf]
-    D --> G[forecaster.py<br>LLM prompt demo]
+```text
+download.py    pinned open data
+     |
+beta.py        raw events -> percentiles by role and half
+     |
+evaluate.py    forecasts, scores, intervals
+     |
+results.json --+-- page.py        report.html, social.png
+               +-- carousel.py    carousel.pdf
+               +-- forecaster.py  LLM prompt demo
 ```
 
 `results.json` is the only thing the presentation layer reads, so the report and the carousel cannot
@@ -66,7 +68,9 @@ disagree. Tests also compare this README with it.
 A nearest-neighbour frequency estimate, chosen because every number can be explained by listing the players behind it.
 For player *i* in league *L*, with first-half percentile *x<sub>i</sub>* in a given role and metric:
 
-$$\hat p_i = \frac{1}{|N_i|}\sum_{j \in N_i} y_j, \qquad N_i = \{\, j : |x_j - x_i| \le 10,\ \text{league}(j) \ne L \,\}$$
+```math
+\hat p_i = \frac{1}{|N_i|}\sum_{j \in N_i} y_j, \qquad N_i = \lbrace\, j : |x_j - x_i| \le 10,\ \text{league}(j) \ne L \,\rbrace
+```
 
 where *y<sub>j</sub>* is 1 if player *j* finished in the top quarter. Neighbours share the role and the metric.
 Each forecast rests on 20 to 170 of them (median 84); with none, it would fall back to the base rate.
