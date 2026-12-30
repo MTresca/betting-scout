@@ -33,3 +33,13 @@ def test_without_a_browser_nothing_breaks(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(page, "browser", lambda: None)
     assert page.print_with_browser("<p>", tmp_path / "x.pdf") is False
     assert "no Chrome or Edge found" in capsys.readouterr().out
+
+def test_readme_technical_tables_match_the_results():
+    readme = pathlib.Path("README.md").read_text(encoding="utf-8")
+    for width, score in RESULTS["by_width"].items():
+        assert f"| {width} | {score:.4f} |" in readme.replace("**", "")
+    for b in RESULTS["by_rank"]:
+        assert f"| {b['from']}–{b['to']} | {b['claims']:,} | {b['forecast']:.1%} | {b['observed']:.1%} |" in readme
+    for alt in ("base", "persist"):
+        low, high = RESULTS["overall"][alt]["gain"]
+        assert f"[{low:.3f}, {high:.3f}]" in readme

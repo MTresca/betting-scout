@@ -57,3 +57,11 @@ def test_calibration_bins_include_both_ends():
     rows = [{"prob": p, "hit": h} for p, h in ((0.0, False), (0.05, True), (1.0, True))]
     assert evaluate.calibration(rows) == [
         {"forecast": 0.025, "observed": 0.5, "claims": 2}, {"forecast": 1.0, "observed": 1.0, "claims": 1}]
+
+def test_wider_window_includes_more_peers():
+    rows = by_player(evaluate.claims(*world(), width=45))
+    assert rows[4]["prob"] == 1.0 and rows[3]["prob"] == 2 / 3     # player 3 now also sees peer 6
+
+def test_by_rank_bands_do_not_overlap():
+    rows = [{"h1": h, "prob": 0.5, "hit": True} for h in (0, 24.9, 25, 99.9)]
+    assert [(b["from"], b["claims"]) for b in evaluate.by_rank(rows)] == [(0, 2), (25, 1), (95, 1)]

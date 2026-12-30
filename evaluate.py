@@ -7,6 +7,8 @@ import collections, json, pathlib, random
 import beta
 
 WIDTH = 10          # peers are players within 10 first-half percentile points
+WIDTHS = (2.5, 5, 10, 15, 20, 30)          # sensitivity check only, the result uses WIDTH
+RANKS = (0, 25, 50, 75, 85, 95, 100)        # first-half rank bands for the error analysis
 TOP = 75            # percentile that marks the top quarter
 RESAMPLES = 2000
 ALTERNATIVES = {"base": "Average frequency", "persist": "Top players stay on top"}
@@ -15,7 +17,7 @@ def share(players, outcomes, default=0.0):
     """Share of players in the second-half top quarter; not being ranked counts as a miss."""
     return sum(outcomes.get(p, 0) >= TOP for p in players) / len(players) if players else default
 
-def claims(first, second, team, league):
+def claims(first, second, team, league, width=WIDTH):
     """One row per player and metric: three forecasts from the other leagues, and the outcome."""
     rows = []
     for (role, metric), ranks in first.items():
@@ -28,7 +30,7 @@ def claims(first, second, team, league):
             for pid, pct in ranks.items():
                 if league[pid] != held_out:
                     continue
-                peers = [p for p, other in train.items() if abs(other - pct) <= WIDTH]
+                peers = [p for p, other in train.items() if abs(other - pct) <= width]
                 rows.append({"player": pid, "role": role, "metric": metric, "club": team[pid],
                              "h1": pct, "h2": outcomes.get(pid), "prob": share(peers, outcomes, base),
                              "base": base, "persist": stay[pct >= TOP],
@@ -60,13 +62,24 @@ def calibration(rows):
     return [{"forecast": sum(r["prob"] for r in b) / len(b), "observed": sum(r["hit"] for r in b) / len(b),
              "claims": len(b)} for _, b in sorted(bins.items())]
 
+def by_rank(rows):
+    """Average forecast and observed frequency by first-half rank: where is the method biased?"""
+    out = []
+    for low, high in zip(RANKS, RANKS[1:]):
+        band = [r for r in rows if low <= r["h1"] < high]
+        if band:
+            out.append({"from": low, "to": high, "claims": len(band),
+                        "forecast": sum(r["prob"] for r in band) / len(band),
+                        "observed": sum(r["hit"] for r in band) / len(band)})
+    return out
+
 def scores(rows):
     out = {"claims": len(rows), "hits": sum(r["hit"] for r in rows), "brier": brier(rows, "prob")}
     for alt in ALTERNATIVES:
         out[alt] = {"brier": brier(rows, alt), "gain": interval(rows, alt)}
     return out
 
-def summarise(rows, players, minutes):
+def summarise(rows, players, minutes, by_width):
     """Everything the page and the carousel show."""
     examples = {}
     for title, ids in beta.SHOWCASE.items():
@@ -81,14 +94,17 @@ def summarise(rows, players, minutes):
             "ranked_only": scores([r for r in rows if r["ranked"]]),
             "by_role": {k: scores([r for r in rows if r["role"] == k]) for k in beta.ROLES},
             "by_metric": {v: scores([r for r in rows if r["metric"] == k]) for k, v in beta.METRICS.items()},
-            "calibration": calibration(rows), "examples": examples}
+            "calibration": calibration(rows), "by_rank": by_rank(rows), "by_width": by_width,
+            "examples": examples}
 
 def main():
     players = {p["wyId"]: p for p in beta.load("players.json")}
     roles = {pid: p["role"]["code2"] for pid, p in players.items()}
     minutes, counts, team, league = beta.aggregate()
     first, second = (beta.rank_half(h, minutes, counts, roles) for h in (0, 1))
-    results = summarise(claims(first, second, team, league), players, minutes)
+    data = first, second, team, league
+    by_width = {str(w): brier(claims(*data, width=w), "prob") for w in WIDTHS}
+    results = summarise(claims(*data), players, minutes, by_width)
     pathlib.Path("results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
     print(json.dumps({k: results[k] for k in ("players", "clubs", "overall", "ranked_only")}, indent=1))
 
